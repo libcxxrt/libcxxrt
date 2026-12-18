@@ -1,8 +1,9 @@
 #include "test.h"
-#include "unwind.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <string.h>
+#include "dwarf_eh.h"
 
 #include <exception>
 
@@ -334,8 +335,22 @@ void test_uncaught_exceptions()
 
 extern "C" void __cxa_bad_cast();
 
+static void test_pcrel_lpstart()
+{
+	// A displacement of -1 points back to the encoding byte.
+	unsigned char header[] = {
+		DW_EH_PE_pcrel | DW_EH_PE_sdata4, 0xff, 0xff, 0xff, 0xff
+	};
+	dw_eh_ptr_t cursor = header;
+	uint64_t lpStart = 0;
+	read_value_with_encoding(nullptr, &cursor, &lpStart);
+	TEST(lpStart == reinterpret_cast<uintptr_t>(header),
+	     "PC-relative LPStart is relative to the displacement field");
+}
+
 void test_exceptions(void)
 {
+	test_pcrel_lpstart();
 	std::set_unexpected(throw_zero);
 	TEST_CLEANUP(test_catch(0));
 	TEST_CLEANUP(test_catch(1));
